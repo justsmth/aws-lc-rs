@@ -432,8 +432,8 @@ jobs:
         aws_lc_ref: ${{ fromJSON(needs.setup.outputs.refs) }}
         config:
           - name: "aws-lc-fips-sys, prefixed"
-            cargo_args: "-p aws-lc-fips-sys"
-            cargo_cmd: "build"
+            cargo_args: "-p aws-lc-fips-sys --test sanity-tests"
+            cargo_cmd: "test"
           - name: "aws-lc-fips-sys, link without crypto, prefixed"
             cargo_args: "-p aws-lc-fips-sys --test link_without_crypto"
             cargo_cmd: "test"
@@ -505,8 +505,8 @@ jobs:
         aws_lc_ref: ${{ fromJSON(needs.setup.outputs.refs) }}
         config:
           - name: "aws-lc-fips-sys"
-            cargo_args: "-p aws-lc-fips-sys"
-            cargo_cmd: "build"
+            cargo_args: "-p aws-lc-fips-sys --test sanity-tests"
+            cargo_cmd: "test"
           - name: "aws-lc-rs, fips"
             cargo_args: "-p aws-lc-rs --no-default-features --features fips --lib"
             cargo_cmd: "test"

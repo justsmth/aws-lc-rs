@@ -5,12 +5,17 @@ use crate::{
     CBB_finish, CBB_init_fixed, ERR_peek_error, ERR_peek_last_error, ERR_put_error,
     EVP_PKEY_get_raw_private_key, EVP_PKEY_id, EVP_marshal_private_key, OPENSSL_cleanse, CBB,
     ERR_GET_LIB, ERR_GET_REASON, ERR_LIB_CRYPTO, ERR_LIB_EVP, ERR_R_PASSED_NULL_PARAMETER,
-    EVP_PKEY, EVP_PKEY_PQDSA, EVP_R_BUFFER_TOO_SMALL, EVP_R_DECODE_ERROR, EVP_R_NOT_A_PRIVATE_KEY,
-    EVP_R_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE,
+    EVP_PKEY, EVP_PKEY_PQDSA,
 };
 use core::ffi::c_int;
 use core::mem::MaybeUninit;
 use core::ptr;
+
+// From openssl/evp_errors.h. Custom system bindings may omit these reason codes.
+const EVP_R_BUFFER_TOO_SMALL: c_int = 100;
+const EVP_R_DECODE_ERROR: c_int = 102;
+const EVP_R_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE: c_int = 125;
+const EVP_R_NOT_A_PRIVATE_KEY: c_int = 130;
 
 // RFC 9881: all three ML-DSA seed-only PrivateKeyInfo encodings are 54 bytes.
 const DER_LEN: usize = 54;
@@ -53,10 +58,11 @@ macro_rules! fail {
 }
 
 /// Returns 1 and writes the stored private seed, or returns 0 on error. If `out` is null,
-/// only its required length is written. On AWS-LC 4.x, only ML-DSA keys can retain a seed.
-/// This Rust fallback does not add a symbol to the linked C library. If an expanded-only
-/// ML-DSA key is queried with errors already queued, the 4.x encoder's
-/// `EVP_R_NOT_A_PRIVATE_KEY` is left on the queue.
+/// only its required length is written.
+///
+/// This Rust fallback supports only ML-DSA keys and does not add a symbol to the linked C
+/// library. If an expanded-only ML-DSA key is queried with errors already queued, the 4.x
+/// encoder's `EVP_R_NOT_A_PRIVATE_KEY` is left on the queue.
 ///
 /// # Safety
 /// Non-null `key` must point to a live `EVP_PKEY`. Non-null `out_len` must be writable and,
@@ -95,7 +101,7 @@ pub unsafe extern "C" fn EVP_PKEY_get_private_seed(
         if queue_was_empty {
             let err = unsafe { ERR_peek_last_error() };
             if ERR_GET_LIB(err) == ERR_LIB_EVP as c_int
-                && ERR_GET_REASON(err) == EVP_R_NOT_A_PRIVATE_KEY as c_int
+                && ERR_GET_REASON(err) == EVP_R_NOT_A_PRIVATE_KEY
             {
                 unsafe { crate::ERR_get_error() };
                 return fail!(ERR_LIB_EVP, EVP_R_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE);
